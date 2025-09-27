@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fire & Ice 2-Player Flappy</title>
+<style>
+html, body { height:100%; margin:0; overflow:hidden; font-family:Arial,sans-serif; }
+canvas {
+    display:block;
+    margin:20px auto;
+    background:white;
+    touch-action:none;
+}
+#homeScreen {
+    position:absolute;
+    top:0; left:0; width:100%; height:100%;
+    background: linear-gradient(135deg, #ff416c, #ff4b2b, #1e3c72, #2a5298);
+    background-size: 400% 400%;
+    animation: gradientBG 15s ease infinite;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    z-index:2;
+}
+@keyframes gradientBG {
+    0%{background-position:0% 50%;}
+    50%{background-position:100% 50%;}
+    100%{background-position:0% 50%;}
+}
+#homeScreen h1 {
+    font-size: 54px;
+    margin-bottom: 28px;
+    font-weight: bold;
+    /* Gradient glow effect */
+    background: linear-gradient(90deg, #FF416C, #FF4B2B, #1E90FF, #2A5298, #FF416C 80%);
+    background-size: 300% 300%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-fill-color: transparent;
+    animation: titleGradient 3.5s linear infinite;
+    text-shadow:
+        0 0 16px #fff,
+        0 0 32px #ff416c,
+        0 0 48px #1e90ff,
+        0 0 72px #ff4b2b;
+}
+@keyframes titleGradient {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+#homeScreen button {
+    font-size: 26px;
+    padding: 14px 42px;
+    cursor: pointer;
+    margin: 10px 0;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(45deg, #ff416c, #ff4b2b);
+    color: #fff;
+    box-shadow: 0 4px 25px 0 rgba(30,60,114,0.15), 0 2px 8px rgba(0,0,0,0.22);
+    position: relative;
+    z-index: 1;
+    transition: all 0.3s cubic-bezier(.25,.8,.25,1);
+    /* Add overlay for readability */
+    overflow: hidden;
+}
+#homeScreen button::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(15, 20, 40, 0.48);
+    border-radius: 10px;
+    z-index: 0;
+    pointer-events: none;
+    transition: background 0.3s;
+}
+#homeScreen button span {
+    position: relative;
+    z-index: 2;
+    text-shadow:
+        0 2px 8px rgba(0,0,0,0.75),
+        0 0 2px #fff;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+#homeScreen button:hover {
+    background: linear-gradient(45deg, #ff4b2b, #ff416c);
+    box-shadow: 0 8px 32px rgba(30,60,114,0.28), 0 4px 20px rgba(0,0,0,0.32);
+    transform: translateY(-4px) scale(1.03);
+}
+#homeScreen button:hover::before {
+    background: rgba(15, 20, 40, 0.62);
+}
+#credits {
+    position:absolute;
+    bottom:10px;
+    width:100%;
+    text-align:center;
+    font-size:18px;
+    color:#000;
+}
+#hint { 
+    color:black; 
+    text-align:center; 
+    margin-top:10px;
+}
+#gameOverScreen {
+    position:absolute;
+    top:0; left:0; width:100%; height:100%;
+    background: rgba(10,10,10,0.85);
+    background-image: repeating-radial-gradient(circle at center, rgba(255,255,255,0.05) 0, rgba(255,255,255,0.05) 1px, transparent 1px, transparent 20px);
+    color:white;
+    display:none;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    z-index:3;
+    backdrop-filter: blur(5px);
+}
+#gameOverScreen h2 {
+    font-size:48px;
+    margin-bottom:20px;
+    text-shadow: 0 0 10px #fff, 0 0 20px #ff4500;
+}
+#gameOverScreen p {
+    font-size:24px;
+    margin-bottom:20px;
+    white-space: pre-line;
+    text-align:center;
+    text-shadow: 0 0 5px rgba(255,255,255,0.7);
+}
+#gameOverScreen button {
+    font-size:24px;
+    padding:10px 30px;
+    cursor:pointer;
+    border:none;
+    border-radius:8px;
+    background: linear-gradient(45deg, #ff4b2b, #ff416c);
+    color: white;
+    box-shadow: 0 4px 15px rgba(255,75,43,0.6);
+    transition: all 0.3s ease;
+}
+#gameOverScreen button:hover {
+    background: linear-gradient(45deg, #ff416c, #ff4b2b);
+    box-shadow: 0 6px 20px rgba(255,75,43,0.9);
+    transform: translateY(-3px);
+}
+</style>
+</head>
+<body>
+
+<div id="homeScreen">
+    <h1>Fire &amp; Ice</h1>
+    <button id="startBtn1v1"><span>1 v 1</span></button>
+    <button id="startBtnTogether"><span>Together</span></button>
+</div>
+
+<div id="gameOverScreen">
+    <h2>Game Over</h2>
+    <p id="finalScores"></p>
+    <button id="restartBtn">Restart</button>
+</div>
+
+<div id="hint">Player1: W / Shift | Player2: ↑ / S | Tap = Player1 jump</div>
+<canvas id="game" width="500" height="600" tabindex="0"></canvas>
+
+<div id="credits">Made by Piyush Seervi</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+canvas.setAttribute('tabindex','0'); canvas.focus();
+
+// Players
+let player1 = { x:100, y:300, w:30, h:30, vel:0, type:'fire', score:0, alive:true, lives:3 };
+let player2 = { x:150, y:300, w:30, h:30, vel:0, type:'ice', score:0, alive:true, lives:3 };
+
+const gravity=0.5, jump=-8;
+let pipes=[], frame=0, started=false, countdown=3;
+
+// Game mode and shared variables
+let gameMode = null; // '1v1' or 'together'
+let sharedLives = 6;
+let sharedScore = 0;
+
+// Spawn pipe
+function spawnPipe(){
+    const topHeight = Math.random()*200+50;
+    const pipeType = Math.random()<0.5?'fire':'ice';
+    pipes.push({ x:canvas.width, top:topHeight, bottom:topHeight+150, type:pipeType, passed1:false, passed2:false, passedShared:false, hitP1:false, hitP2:false, hitShared:false });
+}
+
+// Reset
+function reset(){
+    pipes=[]; frame=0; started=false; countdown=3;
+    player1={x:100,y:300,w:30,h:30,vel:0,type:'fire',score:0,alive:true,lives:3};
+    player2={x:150,y:300,w:30,h:30,vel:0,type:'ice',score:0,alive:true,lives:3};
+    sharedLives = 6;
+    sharedScore = 0;
+    // Hide game over screen if visible
+    gameOverScreen.style.display = 'none';
+    // Show home screen
+    homeScreen.style.display = 'flex';
+    clearInterval(countdownTimer);
+}
+
+// Countdown
+let countdownTimer;
+
+// Game Over Screen Elements
+const gameOverScreen = document.getElementById('gameOverScreen');
+const finalScores = document.getElementById('finalScores');
+const restartBtn = document.getElementById('restartBtn');
+const homeScreen = document.getElementById('homeScreen');
+
+// Game Over
+function gameOver(msg){
+    started = false;
+    clearInterval(countdownTimer);
+    if(gameMode === 'together'){
+        finalScores.textContent = msg + "\n\nShared Score: "+sharedScore+"\nShared Lives: "+sharedLives;
+    } else {
+        finalScores.textContent = msg + "\n\nScores:\nPlayer1: "+player1.score+"\nPlayer2: "+player2.score;
+    }
+    gameOverScreen.style.display = 'flex';
+}
+
+// Draw hearts as heart shapes
+function drawHearts(player, xPos){
+    // Heart size and position
+    const heartWidth = 15, heartHeight = 15;
+    for(let i=0;i<player.lives;i++){
+        const x = xPos + i*20 + heartWidth/2;
+        const y = 40 + heartHeight/2;
+        ctx.save();
+        ctx.beginPath();
+        // Move to bottom point of heart
+        ctx.moveTo(x, y + heartHeight*0.25);
+        // Left half of heart
+        ctx.bezierCurveTo(
+            x - heartWidth*0.5, y + heartHeight*0.1, // left control
+            x - heartWidth*0.5, y - heartHeight*0.4, // upper left
+            x, y - heartHeight*0.15 // top center
+        );
+        // Right half of heart
+        ctx.bezierCurveTo(
+            x + heartWidth*0.5, y - heartHeight*0.4, // upper right
+            x + heartWidth*0.5, y + heartHeight*0.1, // right control
+            x, y + heartHeight*0.25 // back to bottom
+        );
+        ctx.closePath();
+        ctx.fillStyle = 'red';
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
+// Draw shared hearts
+function drawSharedHearts(lives, xPos){
+    const heartWidth = 15, heartHeight = 15;
+    for(let i=0;i<lives;i++){
+        const x = xPos + i*20 + heartWidth/2;
+        const y = 40 + heartHeight/2;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(x, y + heartHeight*0.25);
+        ctx.bezierCurveTo(
+            x - heartWidth*0.5, y + heartHeight*0.1,
+            x - heartWidth*0.5, y - heartHeight*0.4,
+            x, y - heartHeight*0.15
+        );
+        ctx.bezierCurveTo(
+            x + heartWidth*0.5, y - heartHeight*0.4,
+            x + heartWidth*0.5, y + heartHeight*0.1,
+            x, y + heartHeight*0.25
+        );
+        ctx.closePath();
+        ctx.fillStyle = 'red';
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
+// Game Loop
+// --- Moving background variables ---
+let bgScrollX = 0;
+const bgSpeed = 2; // Speed of background scroll (pixels/frame)
+
+// Draw moving background (horizontal lines/gradient effect)
+function drawMovingBackground() {
+    // Base color
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    // Draw horizontal gradient lines, offset by bgScrollX for movement
+    const lineGap = 36; // distance between lines
+    const lineWidth = 8; // width of each line
+    const lineAlpha = 0.14; // alpha for subtle effect
+    for(let i = -1; i < Math.ceil(canvas.width / lineGap) + 2; i++) {
+        let x = ((i * lineGap) - (bgScrollX % lineGap));
+        // Gradient for the line
+        let grad = ctx.createLinearGradient(x, 0, x + lineWidth, 0);
+        grad.addColorStop(0, "rgba(30,60,114,0)");
+        grad.addColorStop(0.25, "rgba(30,60,114,"+lineAlpha+")");
+        grad.addColorStop(0.75, "rgba(30,60,114,"+lineAlpha+")");
+        grad.addColorStop(1, "rgba(30,60,114,0)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, 0, lineWidth, canvas.height);
+    }
+
+    // Optionally: add subtle diagonal highlight lines for extra depth
+    const diagGap = 120;
+    ctx.save();
+    ctx.globalAlpha = 0.08;
+    ctx.strokeStyle = "#ff416c";
+    ctx.lineWidth = 4;
+    for(let i = -2; i < Math.ceil(canvas.width / diagGap) + 4; i++) {
+        let dx = ((i * diagGap) - (bgScrollX * 0.5 % diagGap));
+        ctx.beginPath();
+        ctx.moveTo(dx, 0);
+        ctx.lineTo(dx + 80, canvas.height);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function loop(){
+    // Clear canvas and draw moving background
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    drawMovingBackground();
+
+    if(started){
+        [player1,player2].forEach(p=>{ if(p.alive){ p.vel+=gravity; p.y+=p.vel; } });
+
+        if(frame%90===0) spawnPipe();
+
+        for(let i=pipes.length-1;i>=0;i--){
+            const pipe=pipes[i];
+            pipe.x-=3;
+
+            // Draw pipes
+            ctx.fillStyle = pipe.type==='fire' ? '#FF4500' : '#1E90FF';
+            ctx.fillRect(pipe.x,0,60,pipe.top);
+            ctx.fillRect(pipe.x,pipe.bottom,60,canvas.height-pipe.bottom);
+
+            if(gameMode === '1v1'){
+                // Player1 collision & lives - reduce only once per pipe
+                if(player1.alive && player1.x<pipe.x+60 && player1.x+player1.w>pipe.x &&
+                   (player1.y<pipe.top || player1.y+player1.h>pipe.bottom)){
+                    if(!((player1.type === 'fire' && pipe.type === 'fire') || (player1.type === 'ice' && pipe.type === 'ice'))){
+                        if(!pipe.hitP1){
+                            if(player1.lives > 0) player1.lives--;
+                            if(player1.lives<=0) player1.alive=false;
+                            else { player1.y=300; player1.vel=0; }
+                            pipe.hitP1 = true;
+                        }
+                    }
+                }
+                // Player1 scoring
+                if(player1.alive && !pipe.passed1 && player1.x > pipe.x + 60){
+                    player1.score++;
+                    pipe.passed1 = true;
+                }
+
+                // Player2 collision & lives - reduce only once per pipe
+                if(player2.alive && player2.x<pipe.x+60 && player2.x+player2.w>pipe.x &&
+                   (player2.y<pipe.top || player2.y+player2.h>pipe.bottom)){
+                    if(!((player2.type === 'fire' && pipe.type === 'fire') || (player2.type === 'ice' && pipe.type === 'ice'))){
+                        if(!pipe.hitP2){
+                            if(player2.lives > 0) player2.lives--;
+                            if(player2.lives<=0) player2.alive=false;
+                            else { player2.y=300; player2.vel=0; }
+                            pipe.hitP2 = true;
+                        }
+                    }
+                }
+                // Player2 scoring
+                if(player2.alive && !pipe.passed2 && player2.x > pipe.x + 60){
+                    player2.score++;
+                    pipe.passed2 = true;
+                }
+            } else if(gameMode === 'together'){
+                // Player1 collision - shared lives - reduce only once per pipe
+                if(player1.alive && player1.x<pipe.x+60 && player1.x+player1.w>pipe.x &&
+                   (player1.y<pipe.top || player1.y+player1.h>pipe.bottom)){
+                    if(!((player1.type === 'fire' && pipe.type === 'fire') || (player1.type === 'ice' && pipe.type === 'ice'))){
+                        if(!pipe.hitShared){
+                            sharedLives--;
+                            if(sharedLives<=0){
+                                player1.alive = false;
+                                player2.alive = false;
+                            } else {
+                                player1.y=300; player1.vel=0;
+                                player2.y=300; player2.vel=0;
+                            }
+                            pipe.hitShared = true;
+                        }
+                    }
+                }
+                // Player2 collision - shared lives - reduce only once per pipe
+                if(player2.alive && player2.x<pipe.x+60 && player2.x+player2.w>pipe.x &&
+                   (player2.y<pipe.top || player2.y+player2.h>pipe.bottom)){
+                    if(!((player2.type === 'fire' && pipe.type === 'fire') || (player2.type === 'ice' && pipe.type === 'ice'))){
+                        if(!pipe.hitShared){
+                            sharedLives--;
+                            if(sharedLives<=0){
+                                player1.alive = false;
+                                player2.alive = false;
+                            } else {
+                                player1.y=300; player1.vel=0;
+                                player2.y=300; player2.vel=0;
+                            }
+                            pipe.hitShared = true;
+                        }
+                    }
+                }
+                // Scoring - shared score increments when both players pass pipe
+                if(!pipe.passed1 && player1.alive && player1.x > pipe.x + 60){
+                    pipe.passed1 = true;
+                }
+                if(!pipe.passed2 && player2.alive && player2.x > pipe.x + 60){
+                    pipe.passed2 = true;
+                }
+                if(pipe.passed1 && pipe.passed2 && !pipe.passedShared){
+                    sharedScore++;
+                    pipe.passedShared = true;
+                }
+            }
+
+            if(pipe.x+60<0) pipes.splice(i,1);
+        }
+
+        // Boundary
+        if(gameMode === '1v1'){
+            if(player1.y<-50 || player1.y>canvas.height+50){
+                if(player1.lives > 0) player1.lives -= 3;
+                if(player1.lives <= 0) player1.alive = false;
+            }
+            if(player2.y<-50 || player2.y>canvas.height+50){
+                if(player2.lives > 0) player2.lives -= 3;
+                if(player2.lives <= 0) player2.alive = false;
+            }
+            if(!player1.alive && !player2.alive) gameOver("Both players dead!");
+        } else if(gameMode === 'together'){
+            if(player1.y<-50 || player1.y>canvas.height+50){
+                if(sharedLives > 0) sharedLives -= 3;
+                if(sharedLives <= 0){
+                    player1.alive = false;
+                    player2.alive = false;
+                }
+            }
+            if(player2.y<-50 || player2.y>canvas.height+50){
+                if(sharedLives > 0) sharedLives -= 3;
+                if(sharedLives <= 0){
+                    player1.alive = false;
+                    player2.alive = false;
+                }
+            }
+            if(sharedLives<=0) gameOver("Shared lives depleted!");
+        }
+
+        // Move background scroll forward
+        bgScrollX += bgSpeed;
+        frame++;
+    }
+
+    // Draw players as circles
+    if(player1.alive){
+        ctx.fillStyle='#FF6A00';
+        ctx.beginPath();
+        ctx.arc(
+            player1.x + player1.w/2, // center x
+            player1.y + player1.h/2, // center y
+            Math.min(player1.w, player1.h)/2, // radius
+            0, 2*Math.PI
+        );
+        ctx.fill();
+    }
+    if(player2.alive){
+        ctx.fillStyle='#00BFFF';
+        ctx.beginPath();
+        ctx.arc(
+            player2.x + player2.w/2,
+            player2.y + player2.h/2,
+            Math.min(player2.w, player2.h)/2,
+            0, 2*Math.PI
+        );
+        ctx.fill();
+    }
+
+    // Scores
+    ctx.fillStyle='black'; ctx.font='24px Arial'; ctx.textAlign='left';
+    if(gameMode === 'together'){
+        ctx.fillText('Score: '+sharedScore,10,30);
+    } else {
+        ctx.fillText('P1: '+player1.score,10,30);
+        ctx.textAlign='right';
+        ctx.fillText('P2: '+player2.score,canvas.width-10,30);
+    }
+
+    // Lives
+    if(gameMode === 'together'){
+        drawSharedHearts(sharedLives, canvas.width/2 - (sharedLives*20)/2);
+    } else {
+        drawHearts(player1,10);
+        drawHearts(player2,canvas.width-70);
+    }
+
+    // Countdown overlay
+    if(!started && homeScreen.style.display === 'none'){
+        const overlayWidth = 120;
+        const overlayHeight = 100;
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        ctx.fillRect(canvas.width/2 - overlayWidth/2, canvas.height/2 - overlayHeight/2, overlayWidth, overlayHeight);
+
+        ctx.fillStyle='white';
+        ctx.font='64px Arial';
+        ctx.textAlign='center';
+        ctx.fillText(countdown>0?countdown:'GO!',canvas.width/2,canvas.height/2 + 20);
+    }
+
+    requestAnimationFrame(loop);
+}
+
+// Input
+document.addEventListener('keydown',e=>{
+    const code=e.code||e.key;
+    if(started){
+        if(code==='KeyW') player1.vel=jump;                 
+        if(code==='ShiftLeft'||code==='ShiftRight') player1.type=player1.type==='fire'?'ice':'fire'; 
+        if(code==='ArrowUp') player2.vel=jump;             
+        if(code==='KeyS') player2.type=player2.type==='fire'?'ice':'fire'; 
+    }
+});
+
+// Pointer/touch for player1 jump
+canvas.addEventListener('pointerdown',e=>{ e.preventDefault(); player1.vel=jump; },{passive:false});
+
+// Start Buttons
+const startBtn1v1 = document.getElementById('startBtn1v1');
+const startBtnTogether = document.getElementById('startBtnTogether');
+
+startBtn1v1.addEventListener('click', ()=>{
+    gameMode = '1v1';
+    homeScreen.style.display='none';
+    countdown = 3;
+    countdownTimer = setInterval(()=>{
+        countdown--;
+        if(countdown<=0){ clearInterval(countdownTimer); started=true; }
+    },1000);
+});
+
+startBtnTogether.addEventListener('click', ()=>{
+    gameMode = 'together';
+    homeScreen.style.display='none';
+    countdown = 3;
+    countdownTimer = setInterval(()=>{
+        countdown--;
+        if(countdown<=0){ clearInterval(countdownTimer); started=true; }
+    },1000);
+});
+
+// Restart Button Handler
+restartBtn.addEventListener('click', ()=>{
+    reset();
+});
+
+// Start loop
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
